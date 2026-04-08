@@ -11,17 +11,17 @@ struct AvatarTimelineProvider: TimelineProvider {
     private let store = SnapshotStore()
 
     func placeholder(in context: Context) -> AvatarEntry {
-        AvatarEntry(date: .now, snapshot: Mocks.greatSnapshot, builderState: nil)
+        AvatarEntry(date: .now, snapshot: WidgetMocks.greatSnapshot, builderState: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (AvatarEntry) -> Void) {
-        let snapshot = store.loadSnapshot() ?? Mocks.greatSnapshot
+        let snapshot = store.loadSnapshot() ?? WidgetMocks.greatSnapshot
         let bs = store.loadBuilderState()
         completion(AvatarEntry(date: .now, snapshot: snapshot, builderState: bs))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<AvatarEntry>) -> Void) {
-        let base = store.loadSnapshot() ?? Mocks.greatSnapshot
+        let base = store.loadSnapshot() ?? WidgetMocks.greatSnapshot
         let bs = store.loadBuilderState()
         var entries: [AvatarEntry] = []
 
@@ -46,7 +46,7 @@ struct AvatarWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: AvatarTimelineProvider()) { entry in
-            AvatarWidgetView(entry: entry)
+            AvatarWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("Avatar de bienestar")
         .description("Mira tu estado diario y progreso sin abrir la app.")
@@ -56,7 +56,7 @@ struct AvatarWidget: Widget {
 
 // MARK: - Widget View
 
-struct AvatarWidgetView: View {
+struct AvatarWidgetEntryView: View {
     @Environment(\.widgetFamily) private var family
     let entry: AvatarEntry
 
@@ -71,24 +71,22 @@ struct AvatarWidgetView: View {
         }
     }
 
-    // MARK: Small — Avatar with progress ring
+    // MARK: Small — avatar much larger, progress ring scaled up
 
     private var smallWidget: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             ZStack {
-                // Progress ring
                 Circle()
-                    .stroke(entry.snapshot.status.accentColor.opacity(0.2), lineWidth: 4)
-                    .frame(width: 86, height: 86)
+                    .stroke(entry.snapshot.status.accentColor.opacity(0.2), lineWidth: 5)
+                    .frame(width: 110, height: 110)
                 Circle()
                     .trim(from: 0, to: overallProgress)
-                    .stroke(entry.snapshot.status.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .frame(width: 86, height: 86)
+                    .stroke(entry.snapshot.status.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .frame(width: 110, height: 110)
                     .rotationEffect(.degrees(-90))
 
-                // Avatar
-                builderAvatarSmall
-                    .frame(width: 66, height: 66)
+                builderAvatarView
+                    .frame(width: 88, height: 88)
             }
 
             Text(entry.snapshot.status.shortText)
@@ -96,7 +94,7 @@ struct AvatarWidgetView: View {
                 .foregroundStyle(AppColors.ink)
                 .lineLimit(1)
         }
-        .padding(10)
+        .padding(8)
         .containerBackground(for: .widget) {
             LinearGradient(
                 colors: [entry.snapshot.status.accentColor.opacity(0.12), Color(.systemBackground)],
@@ -105,21 +103,22 @@ struct AvatarWidgetView: View {
         }
     }
 
-    // MARK: Medium — Avatar + metrics with progress bars
+    // MARK: Medium — avatar significantly larger, metrics compact
 
     private var mediumWidget: some View {
-        HStack(spacing: 12) {
-            VStack(spacing: 4) {
-                builderAvatarSmall
-                    .frame(width: 80, height: 80)
+        HStack(spacing: 10) {
+            VStack(spacing: 2) {
+                builderAvatarView
+                    .frame(width: 120, height: 120)
 
                 Text(entry.snapshot.status.shortText)
                     .font(.system(.caption2, design: .rounded, weight: .bold))
                     .foregroundStyle(AppColors.ink)
                     .lineLimit(1)
             }
+            .frame(minWidth: 130)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 widgetMetricRow("Pasos", value: entry.snapshot.health.stepsToday, goal: entry.snapshot.goals.steps, tint: AppColors.aqua)
                 widgetMetricRow("Ejercicio", value: entry.snapshot.health.exerciseMinutesToday, goal: entry.snapshot.goals.exerciseMinutes, tint: AppColors.peach, suffix: "min")
                 widgetMetricRow("Sueño", value: entry.snapshot.health.sleepMinutesLastNight, goal: entry.snapshot.goals.sleepMinutes, tint: AppColors.lavender, suffix: "min")
@@ -127,7 +126,7 @@ struct AvatarWidgetView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(14)
+        .padding(12)
         .containerBackground(for: .widget) {
             LinearGradient(
                 colors: [entry.snapshot.status.accentColor.opacity(0.10), Color(.systemBackground)],
@@ -139,27 +138,11 @@ struct AvatarWidgetView: View {
     // MARK: - Helpers
 
     @ViewBuilder
-    private var builderAvatarSmall: some View {
+    private var builderAvatarView: some View {
         if let bs = entry.builderState {
-            let color = AvatarBuilderCatalog.bodyColor(by: bs.selectedBodyColorId)
-            let eyes = AvatarBuilderCatalog.eyes(by: bs.selectedEyesId)
-
-            ZStack {
-                AvatarBodyRenderer(colors: color)
-                if eyes.svg != nil {
-                    AvatarEyesRenderer(eyes: eyes)
-                        .frame(width: 40, height: 17)
-                        .offset(y: -4)
-                }
-            }
+            AvatarCompositeView(state: bs)
         } else {
-            AvatarView(
-                status: entry.snapshot.status,
-                expression: entry.snapshot.expression,
-                pose: entry.snapshot.pose,
-                style: entry.snapshot.style,
-                accessory: entry.snapshot.accessory
-            )
+            AvatarCompositeView(state: .default)
         }
     }
 
@@ -199,19 +182,11 @@ struct AvatarWidgetView: View {
 #Preview(as: .systemSmall) {
     AvatarWidget()
 } timeline: {
-    AvatarEntry(date: .now, snapshot: Mocks.greatSnapshot, builderState: AvatarBuilderState(
-        selectedBodyId: AvatarBuilderCatalog.defaultBodyId,
-        selectedBodyColorId: "yellow_01",
-        selectedEyesId: "eyes_variant_01"
-    ))
+    AvatarEntry(date: .now, snapshot: WidgetMocks.greatSnapshot, builderState: .default)
 }
 
 #Preview(as: .systemMedium) {
     AvatarWidget()
 } timeline: {
-    AvatarEntry(date: .now, snapshot: Mocks.greatSnapshot, builderState: AvatarBuilderState(
-        selectedBodyId: AvatarBuilderCatalog.defaultBodyId,
-        selectedBodyColorId: "mint_01",
-        selectedEyesId: "eyes_variant_01"
-    ))
+    AvatarEntry(date: .now, snapshot: WidgetMocks.greatSnapshot, builderState: .default)
 }

@@ -17,7 +17,7 @@ struct AvatarSnapshot: Codable, Equatable {
         pose: AvatarPose = .neutral,
         style: AvatarStyle = .mint,
         accessory: AvatarAccessory = .none,
-        character: AvatarCharacter = .sprout,
+        character: AvatarCharacter = AvatarCharacter(bodyId: "body_01", bodyColorId: "mint_01", eyesId: "eyes_variant_01"),
         health: HealthSummary = .empty,
         goals: DailyGoals = .default,
         lastUpdated: Date = .now

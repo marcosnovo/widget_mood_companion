@@ -58,31 +58,20 @@ struct AvatarHeroCard: View {
     let snapshot: AvatarSnapshot
     let builderState: AvatarBuilderState?
 
+    @State private var avatarScale: CGFloat = 1.0
+
     var body: some View {
         VStack(spacing: AppSpacing.sm) {
-            // Show builder avatar if available, otherwise fallback to status avatar
             if let bs = builderState {
-                let color = AvatarBuilderCatalog.bodyColor(by: bs.selectedBodyColorId)
-                let eyes = AvatarBuilderCatalog.eyes(by: bs.selectedEyesId)
-                let bodyOpt = AvatarBuilderCatalog.body(by: bs.selectedBodyId)
-
-                AvatarPreview(
-                    state: bs,
-                    bodyOption: bodyOpt,
-                    colorOption: color,
-                    eyesOption: eyes
-                )
-                .frame(height: 220)
+                AvatarCompositeView(state: bs)
+                    .frame(width: 200, height: 200)
+                    .scaleEffect(avatarScale)
+                    .onTapGesture { tapBounce() }
             } else {
-                AvatarView(
-                    status: snapshot.status,
-                    expression: snapshot.expression,
-                    pose: snapshot.pose,
-                    style: snapshot.style,
-                    accessory: snapshot.accessory,
-                    character: snapshot.character
-                )
-                .frame(width: 200, height: 200)
+                AvatarCompositeView(state: .default)
+                    .frame(width: 200, height: 200)
+                    .scaleEffect(avatarScale)
+                    .onTapGesture { tapBounce() }
             }
 
             Text(snapshot.status.shortText)
@@ -119,6 +108,23 @@ struct AvatarHeroCard: View {
                 .offset(x: 20, y: -16)
         }
     }
+
+    // MARK: - Tap bounce animation (visual only)
+    private func tapBounce() {
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.4)) {
+            avatarScale = 1.12
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+                avatarScale = 0.95
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
+                avatarScale = 1.0
+            }
+        }
+    }
 }
 
 // MARK: - Metric Card with Progress Bar
@@ -147,7 +153,6 @@ struct MetricCard: View {
                 .foregroundStyle(AppColors.ink)
                 .contentTransition(.numericText())
 
-            // Progress bar
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
@@ -178,36 +183,6 @@ struct MetricCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: AppRadius.xl, style: .continuous)
                 .stroke(Color.white.opacity(0.65), lineWidth: 1)
-        )
-    }
-}
-
-struct CharacterOptionCard: View {
-    let character: AvatarCharacter
-    let selected: Bool
-    let style: AvatarStyle
-
-    var body: some View {
-        VStack(spacing: 8) {
-            AvatarView(
-                status: .idle, expression: .happy, pose: .neutral,
-                style: style, accessory: .none, character: character
-            )
-            .frame(width: 82, height: 82)
-
-            Text(character.displayName)
-                .font(.system(.caption, design: .rounded, weight: .bold))
-                .foregroundStyle(AppColors.ink)
-        }
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
-                .fill(selected ? style.bodyColor.opacity(0.18) : Color(.systemGray6))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
-                .stroke(selected ? style.bodyColor : .clear, lineWidth: 2)
         )
     }
 }

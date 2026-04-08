@@ -16,15 +16,8 @@ struct OnboardingView: View {
             VStack(spacing: AppSpacing.lg) {
                 Spacer(minLength: 10)
 
-                AvatarView(
-                    status: .idle,
-                    expression: .happy,
-                    pose: .neutral,
-                    style: viewModel.avatarStyle,
-                    accessory: viewModel.avatarAccessory,
-                    character: viewModel.avatarCharacter,
-                    size: 210
-                )
+                AvatarCompositeView(state: viewModel.builderState ?? .default)
+                    .frame(width: 210, height: 210)
 
                 VStack(spacing: AppSpacing.xs) {
                     Text("Una mascota para tu bienestar")

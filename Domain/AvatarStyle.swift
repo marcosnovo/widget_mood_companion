@@ -26,10 +26,6 @@ enum AvatarAccessory: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum AvatarCharacter: String, Codable, CaseIterable, Identifiable {
-    case sprout
-    case cub
-    case dino
-
-    var id: String { rawValue }
+extension AvatarStyle {
+    static let `default`: AvatarStyle = .mint
 }
